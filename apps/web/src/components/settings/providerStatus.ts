@@ -1,4 +1,5 @@
 import type { ServerProvider, ServerProviderVersionAdvisory } from "@t3tools/contracts";
+import { translateEnglish, type Translate } from "../../i18n";
 
 /**
  * Visual treatment for each server-reported provider status. Centralized so
@@ -92,6 +93,7 @@ export function getProviderVersionLabel(version: string | null | undefined) {
 
 export function getProviderVersionAdvisoryPresentation(
   advisory: ServerProviderVersionAdvisory | undefined,
+  t: Translate = translateEnglish,
 ): {
   readonly detail: string;
   readonly updateCommand: string | null;
@@ -101,16 +103,13 @@ export function getProviderVersionAdvisoryPresentation(
     return null;
   }
 
-  const label = "Update available";
   const version = advisory.latestVersion;
   const versionLabel = getProviderVersionLabel(version);
 
   return {
-    detail:
-      advisory.message ??
-      (versionLabel
-        ? `${label}: install ${versionLabel}.`
-        : `${label}: install the latest provider version.`),
+    detail: versionLabel
+      ? t("settings.providers.installVersion", { version: versionLabel })
+      : t("settings.providers.installLatest"),
     updateCommand: advisory.updateCommand,
     emphasis: "normal" as const,
   };

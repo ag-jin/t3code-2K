@@ -10,6 +10,8 @@ import {
 } from "@t3tools/contracts";
 
 import { usePrimarySettings, useUpdatePrimarySettings } from "../../hooks/useSettings";
+import type { Translate } from "../../i18n";
+import { useI18n } from "../../i18n-react";
 import { cn } from "../../lib/utils";
 import { normalizeProviderAccentColor } from "../../providerInstances";
 import { Button } from "../ui/button";
@@ -104,13 +106,19 @@ const COMING_SOON_DRIVER_OPTIONS: readonly ComingSoonDriverOption[] = [
  * `ProviderInstanceId` (see `packages/contracts/src/providerInstance.ts`).
  * Returns a user-facing error string, or `null` if valid.
  */
-function validateInstanceId(id: string, existing: ReadonlySet<string>): string | null {
-  if (id.length === 0) return "Instance ID is required.";
-  if (id.length > 64) return "Instance ID must be 64 characters or fewer.";
+function validateInstanceId(
+  id: string,
+  existing: ReadonlySet<string>,
+  t: Translate,
+): string | null {
+  if (id.length === 0) return t("settings.providers.dialog.idRequired");
+  if (id.length > 64) return t("settings.providers.dialog.idTooLong");
   if (!INSTANCE_ID_PATTERN.test(id)) {
-    return "Instance ID must start with a letter and use only letters, digits, '-', or '_'.";
+    return t("settings.providers.dialog.idInvalid");
   }
-  if (existing.has(id)) return `An instance named '${id}' already exists.`;
+  if (existing.has(id)) {
+    return t("settings.providers.dialog.idExists", { instance: id });
+  }
   return null;
 }
 
@@ -120,6 +128,7 @@ interface AddProviderInstanceDialogProps {
 }
 
 export function AddProviderInstanceDialog({ open, onOpenChange }: AddProviderInstanceDialogProps) {
+  const { t } = useI18n();
   const settings = usePrimarySettings();
   const updateSettings = useUpdatePrimarySettings();
 
@@ -146,9 +155,11 @@ export function AddProviderInstanceDialog({ open, onOpenChange }: AddProviderIns
     () => deriveProviderSettingsFields(driverOption),
     [driverOption],
   );
-  const instanceIdError = validateInstanceId(instanceId, existingIds);
+  const instanceIdError = validateInstanceId(instanceId, existingIds, t);
   const showInstanceIdError = hasAttemptedSubmit && instanceIdError !== null;
-  const previewLabel = label.trim() || `${driverOption.label} Workspace`;
+  const previewLabel =
+    label.trim() ||
+    t("settings.providers.dialog.defaultWorkspace", { provider: driverOption.label });
   const wizardStepSummaries = [driverOption.label, previewLabel, null] as const;
 
   const configDraft = configByDriver[driver] ?? EMPTY_CONFIG_DRAFT;
@@ -207,34 +218,36 @@ export function AddProviderInstanceDialog({ open, onOpenChange }: AddProviderIns
       updateSettings({ providerInstances: nextMap });
       toastManager.add({
         type: "success",
-        title: "Provider instance added",
-        description: `${driverOption.label} instance '${instanceId}' was added.`,
+        title: t("settings.providers.dialog.added"),
+        description: t("settings.providers.dialog.addedDescription", {
+          provider: driverOption.label,
+          instance: instanceId,
+        }),
       });
       onOpenChange(false);
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: "Could not add provider instance",
-        description: error instanceof Error ? error.message : "Update failed.",
+        title: t("settings.providers.dialog.addFailed"),
+        description:
+          error instanceof Error ? error.message : t("settings.providers.dialog.updateFailed"),
       });
     }
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogPopup className="max-w-xl overflow-hidden">
+      <DialogPopup closeLabel={t("common.close")} className="max-w-xl overflow-hidden">
         <div className="flex min-h-0 flex-col overflow-hidden">
           <DialogHeader>
-            <DialogTitle>Add provider instance</DialogTitle>
-            <DialogDescription>
-              Configure an additional provider instance — for example, a second Codex install
-              pointed at a different workspace.
-            </DialogDescription>
+            <DialogTitle>{t("settings.providers.dialog.title")}</DialogTitle>
+            <DialogDescription>{t("settings.providers.dialog.description")}</DialogDescription>
             <AddProviderInstanceWizardSteps
               currentStep={wizardStep}
               summaries={wizardStepSummaries}
               instanceIdError={instanceIdError}
               onNavigation={applyWizardNavigation}
+              translate={t}
             />
           </DialogHeader>
 
@@ -245,7 +258,7 @@ export function AddProviderInstanceDialog({ open, onOpenChange }: AddProviderIns
             <AnimatedHeight>
               <div className={cn("grid gap-2", wizardStep !== 0 && "hidden")}>
                 <div id="add-instance-driver-label" className="text-sm font-medium text-foreground">
-                  Driver
+                  {t("settings.providers.dialog.driver")}
                 </div>
                 <RadioGroup
                   value={driver}
@@ -273,7 +286,9 @@ export function AddProviderInstanceDialog({ open, onOpenChange }: AddProviderIns
                         </RadioPrimitive.Indicator>
                         {option.badgeLabel ? (
                           <Badge variant="warning" size="sm">
-                            {option.badgeLabel}
+                            {option.badgeLabel === "Early Access"
+                              ? t("settings.providers.earlyAccess")
+                              : option.badgeLabel}
                           </Badge>
                         ) : null}
                       </RadioPrimitive.Root>
@@ -298,7 +313,7 @@ export function AddProviderInstanceDialog({ open, onOpenChange }: AddProviderIns
                           {option.label}
                         </span>
                         <Badge variant="warning" size="sm">
-                          Coming Soon
+                          {t("settings.providers.dialog.comingSoon")}
                         </Badge>
                       </RadioPrimitive.Root>
                     );
@@ -307,20 +322,24 @@ export function AddProviderInstanceDialog({ open, onOpenChange }: AddProviderIns
               </div>
 
               <label className={cn("grid gap-2", wizardStep !== 1 && "hidden")}>
-                <span className="text-xs font-medium text-foreground">Label</span>
+                <span className="text-xs font-medium text-foreground">
+                  {t("settings.providers.dialog.label")}
+                </span>
                 <Input
                   className="bg-background"
-                  placeholder="e.g. Work"
+                  placeholder={t("settings.providers.dialog.labelPlaceholder")}
                   value={label}
                   onChange={(event) => setLabel(event.target.value)}
                 />
                 <span className="text-[11px] text-muted-foreground">
-                  Shown in the provider list. Optional.
+                  {t("settings.providers.dialog.labelDescription")}
                 </span>
               </label>
 
               <label className={cn("grid gap-2", wizardStep !== 1 && "hidden")}>
-                <span className="text-xs font-medium text-foreground">Instance ID</span>
+                <span className="text-xs font-medium text-foreground">
+                  {t("settings.providers.dialog.instanceId")}
+                </span>
                 <Input
                   className="bg-background"
                   placeholder={`${driver}_work`}
@@ -334,19 +353,21 @@ export function AddProviderInstanceDialog({ open, onOpenChange }: AddProviderIns
                   <span className="text-[11px] text-destructive">{instanceIdError}</span>
                 ) : (
                   <span className="text-[11px] text-muted-foreground">
-                    Routing key used by threads and sessions. Letters, digits, '-', or '_'.
+                    {t("settings.providers.dialog.instanceIdDescription")}
                   </span>
                 )}
               </label>
 
               <div className={cn("grid gap-2", wizardStep !== 1 && "hidden")}>
-                <span className="text-xs font-medium text-foreground">Accent color</span>
+                <span className="text-xs font-medium text-foreground">
+                  {t("settings.providers.accentColor")}
+                </span>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <input
                     type="color"
                     value={normalizeProviderAccentColor(accentColor) ?? PROVIDER_ACCENT_SWATCHES[0]}
                     onChange={(event) => setAccentColor(event.target.value)}
-                    aria-label="Provider instance accent color"
+                    aria-label={t("settings.providers.accentColor")}
                     className="h-8 w-10 cursor-pointer rounded-xl border border-input bg-background p-0.5"
                   />
                   <div className="flex flex-wrap gap-1.5">
@@ -364,7 +385,7 @@ export function AddProviderInstanceDialog({ open, onOpenChange }: AddProviderIns
                           )}
                           style={{ backgroundColor: swatch }}
                           onClick={() => setAccentColor(swatch)}
-                          aria-label={`Use ${swatch} accent`}
+                          aria-label={t("settings.providers.dialog.useAccent", { color: swatch })}
                         />
                       );
                     })}
@@ -377,12 +398,12 @@ export function AddProviderInstanceDialog({ open, onOpenChange }: AddProviderIns
                       className="h-7 px-2 text-xs text-muted-foreground"
                       onClick={() => setAccentColor("")}
                     >
-                      Clear
+                      {t("settings.providers.dialog.clear")}
                     </Button>
                   ) : null}
                 </div>
                 <span className="text-[11px] text-muted-foreground">
-                  Optional marker shown in the picker.
+                  {t("settings.providers.dialog.accentDescription")}
                 </span>
               </div>
 
@@ -399,7 +420,7 @@ export function AddProviderInstanceDialog({ open, onOpenChange }: AddProviderIns
               ) : wizardStep === 2 ? (
                 <div className="grid gap-2">
                   <p className="text-sm text-muted-foreground">
-                    This driver has no required configuration. You can add the instance now.
+                    {t("settings.providers.dialog.noConfiguration")}
                   </p>
                 </div>
               ) : null}
@@ -418,15 +439,17 @@ export function AddProviderInstanceDialog({ open, onOpenChange }: AddProviderIns
                 setWizardStep((step) => Math.max(0, step - 1));
               }}
             >
-              {wizardStep === 0 ? "Cancel" : "Back"}
+              {wizardStep === 0
+                ? t("settings.providers.dialog.cancel")
+                : t("settings.providers.dialog.back")}
             </Button>
             {wizardStep < ADD_PROVIDER_WIZARD_STEPS.length - 1 ? (
               <Button size="sm" onClick={() => navigateToStep(wizardStep + 1)}>
-                Next
+                {t("settings.providers.dialog.next")}
               </Button>
             ) : (
               <Button size="sm" onClick={handleSave}>
-                Add instance
+                {t("settings.providers.dialog.add")}
               </Button>
             )}
           </DialogFooter>

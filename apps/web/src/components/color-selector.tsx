@@ -9,6 +9,7 @@ interface ColorSelectorProps {
   defaultValue: string;
   name?: string;
   onColorSelect?: (color: string) => void;
+  getColorLabel?: (color: string) => string;
   className?: string;
 }
 
@@ -50,12 +51,17 @@ function getColorValue(color: string): string {
   return colorMap[color as keyof typeof colorMap] || color;
 }
 
+function getDefaultColorLabel(color: string): string {
+  return `Select ${color} color`;
+}
+
 export function ColorSelector({
   colors,
   size = "default",
   defaultValue,
   name,
   onColorSelect,
+  getColorLabel = getDefaultColorLabel,
   className,
 }: ColorSelectorProps) {
   const [selectedColor, setSelectedColor] = useState<string>(defaultValue);
@@ -91,7 +97,7 @@ export function ColorSelector({
             }}
             tabIndex={0}
             role="button"
-            aria-label={`Select ${color} color`}
+            aria-label={getColorLabel(color)}
             aria-pressed={selectedColor === color}
           />
         );

@@ -10,11 +10,37 @@ import type {
 } from "@t3tools/contracts";
 
 import { cn } from "../../lib/utils";
+import type { MessageKey } from "../../i18n";
+import { useI18n } from "../../i18n-react";
 import { DraftInput } from "../ui/draft-input";
 import { Input } from "../ui/input";
 import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import type { ProviderClientDefinition } from "./providerDriverMeta";
+
+const FIELD_LABEL_KEYS: Readonly<Record<string, MessageKey>> = {
+  binaryPath: "settings.providers.field.binaryPath",
+  homePath: "settings.providers.field.homePath",
+  shadowHomePath: "settings.providers.field.shadowHomePath",
+  launchArgs: "settings.providers.field.launchArgs",
+  apiEndpoint: "settings.providers.field.apiEndpoint",
+  serverUrl: "settings.providers.field.serverUrl",
+  serverPassword: "settings.providers.field.serverPassword",
+};
+
+const FIELD_DESCRIPTION_KEYS: Readonly<Record<string, MessageKey>> = {
+  binaryPath: "settings.providers.field.binaryPathDescription",
+  homePath: "settings.providers.field.homePathDescription",
+  shadowHomePath: "settings.providers.field.shadowHomePathDescription",
+  launchArgs: "settings.providers.field.launchArgsDescription",
+  apiEndpoint: "settings.providers.field.apiEndpointDescription",
+  serverUrl: "settings.providers.field.serverUrlDescription",
+  serverPassword: "settings.providers.field.serverPasswordDescription",
+};
+
+const FIELD_PLACEHOLDER_KEYS: Readonly<Record<string, MessageKey>> = {
+  serverPassword: "settings.providers.field.optional",
+};
 
 export interface ProviderSettingsFieldModel {
   readonly key: string;
@@ -177,6 +203,7 @@ interface ProviderSettingsFieldRowProps {
   readonly value: unknown;
   readonly idPrefix: string;
   readonly variant: ProviderSettingsFormProps["variant"];
+  readonly providerLabel: string;
   readonly onChange: ProviderSettingsFormProps["onChange"];
 }
 
@@ -185,16 +212,26 @@ function ProviderSettingsFieldRow({
   value,
   idPrefix,
   variant,
+  providerLabel,
   onChange,
 }: ProviderSettingsFieldRowProps) {
+  const { t } = useI18n();
   const inputId = `${idPrefix}-${field.key}`;
   const descriptionClassName =
     variant === "card"
       ? "mt-1 block text-xs text-muted-foreground"
       : "text-[11px] text-muted-foreground";
-  const label = <span className="text-xs font-medium text-foreground">{field.label}</span>;
-  const description = field.description ? (
-    <span className={descriptionClassName}>{field.description}</span>
+  const labelKey = FIELD_LABEL_KEYS[field.key];
+  const descriptionKey = FIELD_DESCRIPTION_KEYS[field.key];
+  const placeholderKey = FIELD_PLACEHOLDER_KEYS[field.key];
+  const localizedLabel = labelKey ? t(labelKey) : field.label;
+  const localizedDescription = descriptionKey
+    ? t(descriptionKey, { provider: providerLabel })
+    : field.description;
+  const localizedPlaceholder = placeholderKey ? t(placeholderKey) : field.placeholder;
+  const label = <span className="text-xs font-medium text-foreground">{localizedLabel}</span>;
+  const description = localizedDescription ? (
+    <span className={descriptionClassName}>{localizedDescription}</span>
   ) : null;
 
   if (field.control === "switch") {
@@ -210,7 +247,7 @@ function ProviderSettingsFieldRow({
             onCheckedChange={(checked) =>
               onChange(nextProviderConfigWithFieldValue(value, field, Boolean(checked)))
             }
-            aria-label={field.label}
+            aria-label={localizedLabel}
           />
         </div>
       </FieldFrame>
@@ -229,7 +266,7 @@ function ProviderSettingsFieldRow({
             onChange={(event) =>
               onChange(nextProviderConfigWithFieldValue(value, field, event.target.value))
             }
-            placeholder={field.placeholder}
+            placeholder={localizedPlaceholder}
             spellCheck={false}
           />
           {description}
@@ -251,7 +288,7 @@ function ProviderSettingsFieldRow({
             autoComplete={field.control === "password" ? "off" : undefined}
             value={readProviderConfigString(value, field.key)}
             onCommit={(next) => onChange(nextProviderConfigWithFieldValue(value, field, next))}
-            placeholder={field.placeholder}
+            placeholder={localizedPlaceholder}
             spellCheck={false}
           />
         ) : (
@@ -264,7 +301,7 @@ function ProviderSettingsFieldRow({
             onChange={(event) =>
               onChange(nextProviderConfigWithFieldValue(value, field, event.target.value))
             }
-            placeholder={field.placeholder}
+            placeholder={localizedPlaceholder}
             spellCheck={false}
           />
         )}
@@ -293,6 +330,7 @@ export function ProviderSettingsForm({
         <ProviderSettingsFieldRow
           key={field.key}
           field={field}
+          providerLabel={definition.label}
           value={value}
           idPrefix={idPrefix}
           variant={variant}

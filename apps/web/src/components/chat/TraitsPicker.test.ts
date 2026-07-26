@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { ProviderOptionDescriptor } from "@t3tools/contracts";
+import { translate } from "~/i18n";
 import { buildTraitsTriggerDisplay } from "./TraitsPicker";
 
 function selectDescriptor(
@@ -106,5 +107,82 @@ describe("buildTraitsTriggerDisplay", () => {
         fastModeEnabled: true,
       }),
     ).toEqual({ label: "Ultrathink", showFastModeIcon: true });
+  });
+
+  it("localizes known trait labels while preserving unknown provider labels", () => {
+    const customAgent: Extract<ProviderOptionDescriptor, { type: "select" }> = {
+      id: "agent",
+      label: "Agent",
+      type: "select",
+      options: [{ id: "custom", label: "Custom Agent" }],
+      currentValue: "custom",
+    };
+    const thinking: Extract<ProviderOptionDescriptor, { type: "boolean" }> = {
+      id: "thinking",
+      label: "Thinking",
+      type: "boolean",
+      currentValue: true,
+    };
+
+    expect(
+      buildTraitsTriggerDisplay({
+        descriptors: [EFFORT, customAgent, thinking],
+        primarySelectDescriptorId: "effort",
+        ultrathinkPromptControlled: false,
+        fastModeEnabled: false,
+        t: (key, values) => translate("zh-CN", key, values),
+      }),
+    ).toEqual({ label: "高 · Custom Agent · 思考 开启", showFastModeIcon: false });
+  });
+
+  it("uses the stable option id when a provider changes its display label", () => {
+    const renamedReasoning = selectDescriptor(
+      "effort",
+      [{ id: "high", label: "Provider-specific high label" }],
+      "high",
+    );
+    const flexTier = selectDescriptor(
+      "serviceTier",
+      [{ id: "flex", label: "Provider-specific flex label" }],
+      "flex",
+    );
+    const ultracodeEffort = selectDescriptor(
+      "effort",
+      [{ id: "ultracode", label: "Provider-specific ultracode label" }],
+      "ultracode",
+    );
+
+    expect(
+      buildTraitsTriggerDisplay({
+        descriptors: [renamedReasoning, flexTier, ultracodeEffort],
+        primarySelectDescriptorId: "effort",
+        ultrathinkPromptControlled: false,
+        fastModeEnabled: false,
+        t: (key, values) => translate("zh-CN", key, values),
+      }),
+    ).toEqual({ label: "高 · 弹性 · 超级编码", showFastModeIcon: false });
+  });
+
+  it("localizes known OpenCode agent modes while preserving custom agent names", () => {
+    const plannedAgent = selectDescriptor(
+      "agent",
+      [{ id: "plan", label: "Provider-specific plan label" }],
+      "plan",
+    );
+    const customAgent = selectDescriptor(
+      "agent",
+      [{ id: "custom-agent", label: "Custom Agent" }],
+      "custom-agent",
+    );
+
+    expect(
+      buildTraitsTriggerDisplay({
+        descriptors: [plannedAgent, customAgent],
+        primarySelectDescriptorId: "agent",
+        ultrathinkPromptControlled: false,
+        fastModeEnabled: false,
+        t: (key, values) => translate("zh-CN", key, values),
+      }),
+    ).toEqual({ label: "规划 · Custom Agent", showFastModeIcon: false });
   });
 });

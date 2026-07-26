@@ -13,6 +13,8 @@ import type {
 import { DEFAULT_UNIFIED_SETTINGS } from "@t3tools/contracts/settings";
 
 import { usePrimarySettings, useUpdatePrimarySettings } from "../../hooks/useSettings";
+import type { MessageKey, Translate } from "../../i18n";
+import { useI18n } from "../../i18n-react";
 import { cn } from "../../lib/utils";
 import { usePrimaryEnvironment } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
@@ -70,6 +72,15 @@ const VCS_ICONS: Partial<Record<VcsDriverKind, Icon>> = {
 const SOURCE_CONTROL_SKELETON_ROWS = ["primary", "secondary"] as const;
 const GIT_FETCH_INTERVAL_STEP_SECONDS = 5;
 
+const INSTALL_HINT_KEYS: Partial<Record<VcsDriverKind | SourceControlProviderKind, MessageKey>> = {
+  git: "settings.sourceControl.install.git",
+  jj: "settings.sourceControl.install.jj",
+  github: "settings.sourceControl.install.github",
+  gitlab: "settings.sourceControl.install.gitlab",
+  "azure-devops": "settings.sourceControl.install.azureDevOps",
+  bitbucket: "settings.sourceControl.install.bitbucket",
+};
+
 function durationToSeconds(duration: Duration.Duration): number {
   return Math.round(Duration.toMillis(duration) / 1_000);
 }
@@ -95,26 +106,38 @@ function isVcsNotReady(item: VcsDiscoveryItem | SourceControlProviderDiscoveryIt
   return !isProviderDiscoveryItem(item) && !item.implemented;
 }
 
-function authPresentation(auth: SourceControlProviderAuth): {
+function localizedInstallHint(
+  item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem,
+  t: Translate,
+): string {
+  const key = INSTALL_HINT_KEYS[item.kind];
+  return key ? t(key) : item.installHint;
+}
+
+function authPresentation(
+  auth: SourceControlProviderAuth,
+  t: Translate,
+): {
   readonly label: string;
   readonly badge: "warning" | null;
 } {
   if (auth.status === "authenticated") {
-    return { label: "Authenticated", badge: null };
+    return { label: t("settings.sourceControl.status.authenticated"), badge: null };
   }
   if (auth.status === "unauthenticated") {
-    return { label: "Not authenticated", badge: "warning" };
+    return { label: t("settings.sourceControl.status.notAuthenticated"), badge: "warning" };
   }
-  return { label: "Status unknown", badge: null };
+  return { label: t("settings.sourceControl.status.unknown"), badge: null };
 }
 
 function RedactedAccount(props: { readonly account: string | null }) {
+  const { t } = useI18n();
   return (
     <RedactedSensitiveText
       value={props.account}
-      ariaLabel="Toggle source control account visibility"
-      revealTooltip="Click to reveal account"
-      hideTooltip="Click to hide account"
+      ariaLabel={t("settings.sourceControl.toggleAccount")}
+      revealTooltip={t("settings.sourceControl.revealAccount")}
+      hideTooltip={t("settings.sourceControl.hideAccount")}
     />
   );
 }
@@ -158,55 +181,58 @@ function itemSummary({
   item,
   auth,
   authAccount,
+  t,
 }: {
   readonly item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem;
   readonly auth: SourceControlProviderAuth | null;
   readonly authAccount: string | null;
+  readonly t: Translate;
 }) {
+  const installHint = localizedInstallHint(item, t);
   if (isVcsNotReady(item)) {
-    return <span>Support for {item.label} is coming soon.</span>;
+    return <span>{t("settings.sourceControl.supportComingSoon", { provider: item.label })}</span>;
   }
 
   if (item.status !== "available") {
-    return <span>Not available on this server: {item.installHint}</span>;
+    return <span>{t("settings.sourceControl.unavailableOnServer", { hint: installHint })}</span>;
   }
 
   if (auth) {
     if (auth.status === "authenticated") {
       return (
         <>
-          <span>Authenticated</span>
-          {authAccount ? (
-            <>
-              <span aria-hidden>as</span>
-              <RedactedAccount account={authAccount} />
-            </>
-          ) : null}
+          <span>
+            {authAccount
+              ? t("settings.sourceControl.authenticatedAs")
+              : t("settings.sourceControl.status.authenticated")}
+          </span>
+          {authAccount ? <RedactedAccount account={authAccount} /> : null}
         </>
       );
     }
 
     if (!item.executable) {
-      return <span>Available. {item.installHint}</span>;
+      return <span>{t("settings.sourceControl.availableWithHint", { hint: installHint })}</span>;
     }
 
     if (auth.status === "unauthenticated") {
       return (
         <span>
-          {item.label} is not authenticated on this server. Sign in or configure credentials using
-          the <code className="rounded bg-muted px-1 py-px text-[11px]">{item.executable}</code>{" "}
-          tool on the server host to enable pull request features.
+          {t("settings.sourceControl.notAuthenticatedOnServer", {
+            provider: item.label,
+            tool: item.executable,
+          })}
         </span>
       );
     }
     return (
       <span>
-        Could not verify {item.label}. {item.installHint}
+        {t("settings.sourceControl.couldNotVerify", { provider: item.label, hint: installHint })}
       </span>
     );
   }
 
-  return <span>Available</span>;
+  return <span>{t("settings.sourceControl.status.available")}</span>;
 }
 
 function DiscoveryItemRow({
@@ -216,12 +242,13 @@ function DiscoveryItemRow({
   readonly item: VcsDiscoveryItem | SourceControlProviderDiscoveryItem;
   readonly children?: ReactNode;
 }) {
+  const { t } = useI18n();
   const version = optionLabel(item.version);
   const enabled = isProviderDiscoveryItem(item)
     ? item.status === "available" && item.auth.status === "authenticated"
     : item.status === "available" && item.implemented;
   const auth = isProviderDiscoveryItem(item) ? item.auth : null;
-  const authStatus = auth ? authPresentation(auth) : null;
+  const authStatus = auth ? authPresentation(auth, t) : null;
   const authAccount = auth ? optionLabel(auth.account) : null;
   const [isExpanded, setIsExpanded] = useState(false);
   const hasDetails = children !== undefined;
@@ -244,7 +271,7 @@ function DiscoveryItemRow({
               {version ? <code className="text-xs text-muted-foreground">{version}</code> : null}
               {isVcsNotReady(item) ? (
                 <Badge variant="warning" size="sm">
-                  Coming Soon
+                  {t("settings.sourceControl.status.comingSoon")}
                 </Badge>
               ) : null}
               {authStatus?.badge ? (
@@ -254,7 +281,7 @@ function DiscoveryItemRow({
               ) : null}
             </div>
             <p className="flex min-w-0 flex-wrap items-center gap-x-1 text-[13px] leading-[1.45] text-muted-foreground/80">
-              {itemSummary({ item, auth, authAccount })}
+              {itemSummary({ item, auth, authAccount, t })}
             </p>
           </div>
           <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
@@ -265,7 +292,7 @@ function DiscoveryItemRow({
                 className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground"
                 onClick={() => setIsExpanded((open) => !open)}
                 aria-expanded={isExpanded}
-                aria-label={`Toggle ${item.label} details`}
+                aria-label={t("settings.sourceControl.toggleDetails", { provider: item.label })}
               >
                 <ChevronDownIcon
                   className={cn("size-3.5 transition-transform", isExpanded && "rotate-180")}
@@ -273,7 +300,11 @@ function DiscoveryItemRow({
               </Button>
             ) : null}
             {!isVcsNotReady(item) ? (
-              <Switch checked={enabled} disabled aria-label={`${item.label} availability`} />
+              <Switch
+                checked={enabled}
+                disabled
+                aria-label={t("settings.sourceControl.availability", { provider: item.label })}
+              />
             ) : null}
           </div>
         </div>
@@ -291,6 +322,7 @@ function DiscoveryItemRow({
 }
 
 function GitFetchIntervalSettings() {
+  const { t } = useI18n();
   const automaticGitFetchInterval = usePrimarySettings(
     (settings) => settings.automaticGitFetchInterval,
   );
@@ -307,7 +339,9 @@ function GitFetchIntervalSettings() {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex min-w-0 items-center gap-1">
-            <span className="text-xs font-medium text-foreground">Fetch interval</span>
+            <span className="text-xs font-medium text-foreground">
+              {t("settings.sourceControl.fetchInterval")}
+            </span>
             <span
               className={cn(
                 "inline-flex size-5 shrink-0 items-center justify-center transition-opacity",
@@ -317,7 +351,7 @@ function GitFetchIntervalSettings() {
             >
               {canResetFetchInterval ? (
                 <SettingResetButton
-                  label="fetch interval"
+                  label={t("settings.sourceControl.fetchInterval")}
                   onClick={() =>
                     updateSettings({
                       automaticGitFetchInterval: DEFAULT_UNIFIED_SETTINGS.automaticGitFetchInterval,
@@ -328,8 +362,7 @@ function GitFetchIntervalSettings() {
             </span>
           </div>
           <p className="max-w-2xl text-xs leading-relaxed text-muted-foreground">
-            Refresh remote branch status in the background. Set this to 0 seconds if Git credentials
-            or security keys should only be prompted by explicit Git actions.
+            {t("settings.sourceControl.fetchDescription")}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -346,12 +379,18 @@ function GitFetchIntervalSettings() {
             }
           >
             <NumberFieldGroup>
-              <NumberFieldDecrement aria-label="Decrease fetch interval" />
-              <NumberFieldInput aria-label="Automatic Git fetch interval in seconds" />
-              <NumberFieldIncrement aria-label="Increase fetch interval" />
+              <NumberFieldDecrement
+                aria-label={t("settings.sourceControl.decreaseFetchInterval")}
+              />
+              <NumberFieldInput aria-label={t("settings.sourceControl.fetchIntervalSeconds")} />
+              <NumberFieldIncrement
+                aria-label={t("settings.sourceControl.increaseFetchInterval")}
+              />
             </NumberFieldGroup>
           </NumberField>
-          <span className="text-xs text-muted-foreground">seconds</span>
+          <span className="text-xs text-muted-foreground">
+            {t("settings.sourceControl.seconds")}
+          </span>
         </div>
       </div>
     </div>
@@ -404,22 +443,23 @@ function EmptySourceControlDiscovery({
   readonly isPending: boolean;
   readonly onScan: () => void;
 }) {
+  const { t } = useI18n();
   const hasError = error !== null;
 
   return (
-    <SettingsSection title="Server environment">
+    <SettingsSection title={t("settings.sourceControl.serverEnvironment")}>
       <Empty className="min-h-88">
         <EmptyMedia variant="icon">
           <GitPullRequestIcon />
         </EmptyMedia>
         <EmptyHeader>
           <EmptyTitle>
-            {hasError ? "Could not scan the server environment" : "Nothing detected yet"}
+            {hasError
+              ? t("settings.sourceControl.scanFailed")
+              : t("settings.sourceControl.nothingDetected")}
           </EmptyTitle>
           <EmptyDescription>
-            {hasError
-              ? error
-              : "Install Git on the server, add optional hosting integrations or credentials your workspace needs, then rescan."}
+            {hasError ? error : t("settings.sourceControl.emptyDescription")}
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
@@ -431,7 +471,7 @@ function EmptySourceControlDiscovery({
             disabled={isPending}
           >
             <RefreshCwIcon className={cn("size-3.5", isPending && "animate-spin")} />
-            Scan
+            {t("settings.sourceControl.scan")}
           </Button>
         </EmptyContent>
       </Empty>
@@ -440,6 +480,7 @@ function EmptySourceControlDiscovery({
 }
 
 export function SourceControlSettingsPanel() {
+  const { t } = useI18n();
   const environmentId = usePrimaryEnvironment()?.environmentId ?? null;
   const discovery = useEnvironmentQuery(
     environmentId === null
@@ -466,13 +507,13 @@ export function SourceControlSettingsPanel() {
             className="size-5 rounded-sm p-0 text-muted-foreground hover:text-foreground"
             onClick={handleScan}
             disabled={discovery.isPending}
-            aria-label="Rescan server environment"
+            aria-label={t("settings.sourceControl.rescan")}
           >
             <RefreshCwIcon className={cn("size-3", discovery.isPending && "animate-spin")} />
           </Button>
         }
       />
-      <TooltipPopup side="top">Rescan Git and hosting integrations</TooltipPopup>
+      <TooltipPopup side="top">{t("settings.sourceControl.rescanTooltip")}</TooltipPopup>
     </Tooltip>
   );
 
@@ -480,13 +521,19 @@ export function SourceControlSettingsPanel() {
     <SettingsPageContainer>
       {isInitialScanPending ? (
         <>
-          <SourceControlSectionSkeleton title="Version Control" headerAction={scanButton} />
-          <SourceControlSectionSkeleton title="Source Control Providers" />
+          <SourceControlSectionSkeleton
+            title={t("settings.sourceControl.versionControl")}
+            headerAction={scanButton}
+          />
+          <SourceControlSectionSkeleton title={t("settings.sourceControl.providers")} />
         </>
       ) : hasDiscoveryItems ? (
         <>
           {result.versionControlSystems.length > 0 ? (
-            <SettingsSection title="Version Control" headerAction={scanButton}>
+            <SettingsSection
+              title={t("settings.sourceControl.versionControl")}
+              headerAction={scanButton}
+            >
               {result.versionControlSystems.map((item) => (
                 <DiscoveryItemRow key={`vcs:${item.kind}`} item={item}>
                   {item.kind === "git" ? <GitFetchIntervalSettings /> : undefined}
@@ -497,7 +544,7 @@ export function SourceControlSettingsPanel() {
 
           {result.sourceControlProviders.length > 0 ? (
             <SettingsSection
-              title="Source Control Providers"
+              title={t("settings.sourceControl.providers")}
               headerAction={result.versionControlSystems.length === 0 ? scanButton : null}
             >
               {result.sourceControlProviders.map((item) => (

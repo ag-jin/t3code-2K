@@ -30,6 +30,8 @@ import {
 import { useComposerDraftStore, DraftId } from "../../composerDraftStore";
 import { getProviderModelCapabilities } from "../../providerModels";
 import { cn } from "~/lib/utils";
+import { translateEnglish, type MessageKey, type Translate } from "~/i18n";
+import { useI18n } from "~/i18n-react";
 import { Badge } from "../ui/badge";
 
 type ProviderOptions = ReadonlyArray<ProviderOptionSelection>;
@@ -47,13 +49,124 @@ type TraitsPersistence =
 
 const ULTRATHINK_PROMPT_PREFIX = "Ultrathink:\n";
 
+const TRAIT_LABEL_KEYS_BY_ID: Readonly<Record<string, MessageKey>> = {
+  agent: "traits.label.agent",
+  context: "traits.label.contextWindow",
+  contextWindow: "traits.label.contextWindow",
+  effort: "traits.label.reasoning",
+  fastMode: "traits.label.fastMode",
+  reasoning: "traits.label.reasoning",
+  serviceTier: "traits.label.serviceTier",
+  thinking: "traits.label.thinking",
+  variant: "traits.label.variant",
+};
+
+const TRAIT_LABEL_KEYS_BY_TEXT: Readonly<Record<string, MessageKey>> = {
+  agent: "traits.label.agent",
+  "context window": "traits.label.contextWindow",
+  context: "traits.label.contextWindow",
+  "fast mode": "traits.label.fastMode",
+  reasoning: "traits.label.reasoning",
+  "service tier": "traits.label.serviceTier",
+  thinking: "traits.label.thinking",
+  variant: "traits.label.variant",
+};
+
+const TRAIT_OPTION_KEYS_BY_DESCRIPTOR_ID: Readonly<
+  Record<string, Readonly<Record<string, MessageKey>>>
+> = {
+  agent: {
+    build: "traits.value.build",
+    plan: "traits.value.plan",
+  },
+  effort: {
+    high: "traits.value.high",
+    low: "traits.value.low",
+    max: "traits.value.max",
+    medium: "traits.value.medium",
+    minimal: "traits.value.minimal",
+    ultracode: "traits.value.ultracode",
+    ultrathink: "traits.ultrathink",
+    xhigh: "traits.value.extraHigh",
+  },
+  reasoning: {
+    high: "traits.value.high",
+    low: "traits.value.low",
+    max: "traits.value.max",
+    medium: "traits.value.medium",
+    minimal: "traits.value.minimal",
+    ultrathink: "traits.ultrathink",
+    xhigh: "traits.value.extraHigh",
+  },
+  reasoningEffort: {
+    high: "traits.value.high",
+    low: "traits.value.low",
+    max: "traits.value.max",
+    medium: "traits.value.medium",
+    minimal: "traits.value.minimal",
+    none: "traits.value.none",
+    ultra: "traits.value.ultra",
+    xhigh: "traits.value.extraHigh",
+  },
+  serviceTier: {
+    default: "traits.value.standard",
+    fast: "traits.fast",
+    flex: "traits.value.flex",
+    priority: "traits.fast",
+    standard: "traits.value.standard",
+  },
+  variant: {
+    high: "traits.value.high",
+    low: "traits.value.low",
+    max: "traits.value.max",
+    medium: "traits.value.medium",
+    minimal: "traits.value.minimal",
+    xhigh: "traits.value.extraHigh",
+  },
+};
+
+function localizeKnownTraitLabel(t: Translate, text: string): string {
+  const key = TRAIT_LABEL_KEYS_BY_TEXT[text.trim().toLowerCase().replace(/\s+/g, " ")];
+  return key ? t(key) : text;
+}
+
+function localizeTraitDescriptorLabel(t: Translate, descriptor: ProviderOptionDescriptor): string {
+  const key = TRAIT_LABEL_KEYS_BY_ID[descriptor.id];
+  return key ? t(key) : localizeKnownTraitLabel(t, descriptor.label);
+}
+
+function localizeTraitOptionLabel(
+  t: Translate,
+  descriptor: Extract<ProviderOptionDescriptor, { type: "select" }>,
+  option: Extract<ProviderOptionDescriptor, { type: "select" }>["options"][number],
+): string {
+  const key = TRAIT_OPTION_KEYS_BY_DESCRIPTOR_ID[descriptor.id]?.[option.id];
+  return key ? t(key) : option.label;
+}
+
+function localizeTraitCurrentLabel(
+  t: Translate,
+  descriptor: ProviderOptionDescriptor,
+): string | undefined {
+  if (descriptor.type === "boolean") {
+    return descriptor.currentValue === true ? t("traits.on") : t("traits.off");
+  }
+  const currentValue = getProviderOptionCurrentValue(descriptor);
+  if (typeof currentValue !== "string") {
+    return undefined;
+  }
+  const option = descriptor.options.find((candidate) => candidate.id === currentValue);
+  return option ? localizeTraitOptionLabel(t, descriptor, option) : undefined;
+}
+
 function DefaultBadge() {
+  const { t } = useI18n();
   return (
     <Badge
       variant="outline"
       className="inline-flex h-4 w-fit min-w-0 items-center justify-center gap-0 border-border/70 bg-muted/60 px-1.5 py-0 font-semibold text-[10px] text-muted-foreground leading-none sm:h-4"
     >
-      Default
+      {t("traits.default")}
     </Badge>
   );
 }
@@ -231,6 +344,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
   allowPromptInjectedEffort = true,
   ...persistence
 }: TraitsMenuContentProps & TraitsPersistence) {
+  const { t } = useI18n();
   const setProviderModelOptions = useComposerDraftStore((store) => store.setProviderModelOptions);
   const updateModelOptions = useCallback(
     (nextOptions: ProviderOptions | undefined) => {
@@ -308,12 +422,11 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
             {index > 0 ? <MenuDivider /> : null}
             <MenuGroup>
               <div className="px-2 pt-1.5 pb-1 font-medium text-muted-foreground text-xs">
-                {descriptor.label}
+                {localizeTraitDescriptorLabel(t, descriptor)}
               </div>
               {ultrathinkInBodyText && descriptor.id === primarySelectDescriptor?.id ? (
                 <div className="px-2 pb-1.5 text-muted-foreground/80 text-xs">
-                  Your prompt contains &quot;ultrathink&quot; in the text. Remove it to change this
-                  option.
+                  {t("traits.ultrathinkPromptLocked")}
                 </div>
               ) : null}
               <MenuRadioGroup
@@ -329,7 +442,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
                   >
                     <span className="flex w-full min-w-0 items-center justify-between gap-3">
                       <span className="min-w-0 truncate">
-                        {option.label}
+                        {localizeTraitOptionLabel(t, descriptor, option)}
                         {option.isDefault ? (
                           <>
                             {" "}
@@ -353,7 +466,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
             {index > 0 || selectDescriptors.length > 0 ? <MenuDivider /> : null}
             <MenuGroup>
               <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">
-                {descriptor.label}
+                {localizeTraitDescriptorLabel(t, descriptor)}
               </div>
               <MenuRadioGroup
                 value={selectedValue}
@@ -366,7 +479,7 @@ export const TraitsMenuContent = memo(function TraitsMenuContentImpl({
                 {(["on", "off"] as const).map((value) => (
                   <MenuRadioItem key={value} value={value} hideIndicator>
                     <span className="flex w-full min-w-0 items-center justify-between gap-3">
-                      <span>{value === "on" ? "On" : "Off"}</span>
+                      <span>{value === "on" ? t("traits.on") : t("traits.off")}</span>
                     </span>
                   </MenuRadioItem>
                 ))}
@@ -391,7 +504,9 @@ export function buildTraitsTriggerDisplay(input: {
   primarySelectDescriptorId: string | null;
   ultrathinkPromptControlled: boolean;
   fastModeEnabled: boolean;
+  t?: Translate;
 }): { label: string; showFastModeIcon: boolean } {
+  const t = input.t ?? translateEnglish;
   let hasFastMode = false;
   const labels: Array<string> = [];
   for (const descriptor of input.descriptors) {
@@ -401,10 +516,12 @@ export function buildTraitsTriggerDisplay(input: {
     }
     const label =
       input.ultrathinkPromptControlled && descriptor.id === input.primarySelectDescriptorId
-        ? "Ultrathink"
+        ? t("traits.ultrathink")
         : descriptor.type === "boolean"
-          ? `${descriptor.label} ${descriptor.currentValue === true ? "On" : "Off"}`
-          : getProviderOptionCurrentLabel(descriptor);
+          ? `${localizeTraitDescriptorLabel(t, descriptor)} ${
+              descriptor.currentValue === true ? t("traits.on") : t("traits.off")
+            }`
+          : localizeTraitCurrentLabel(t, descriptor);
     if (typeof label === "string" && label.length > 0) {
       labels.push(label);
     }
@@ -414,7 +531,10 @@ export function buildTraitsTriggerDisplay(input: {
   // off an empty label list alone would also catch descriptors that resolved to
   // no label at all, printing a bogus "Normal" for a model without fast mode.
   if (labels.length === 0 && hasFastMode) {
-    return { label: input.fastModeEnabled ? "Fast" : "Normal", showFastModeIcon: false };
+    return {
+      label: input.fastModeEnabled ? t("traits.fast") : t("traits.normal"),
+      showFastModeIcon: false,
+    };
   }
   return { label: labels.join(" · "), showFastModeIcon: input.fastModeEnabled };
 }
@@ -432,6 +552,7 @@ export const TraitsPicker = memo(function TraitsPicker({
   triggerClassName,
   ...persistence
 }: TraitsMenuContentProps & TraitsPersistence) {
+  const { t } = useI18n();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const { descriptors, primarySelectDescriptor, ultrathinkPromptControlled, fastModeEnabled } =
     getTraitsSectionVisibility({
@@ -460,11 +581,12 @@ export const TraitsPicker = memo(function TraitsPicker({
     primarySelectDescriptorId: primarySelectDescriptor?.id ?? null,
     ultrathinkPromptControlled,
     fastModeEnabled,
+    t,
   });
   const fastModeIcon = showFastModeIcon ? (
     <>
       <ZapIcon aria-hidden="true" className="size-3 shrink-0 text-foreground/80 opacity-100" />
-      <span className="sr-only">Fast mode on</span>
+      <span className="sr-only">{t("traits.fastModeOn")}</span>
     </>
   ) : null;
 

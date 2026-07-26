@@ -319,6 +319,7 @@ function Sidebar({
 function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<typeof Button>) {
   const { toggleSidebar } = useSidebar();
   const isOpen = useSidebarVisibility();
+  const accessibleLabel = props["aria-label"] ?? "Toggle Sidebar";
 
   return (
     <Button
@@ -338,7 +339,7 @@ function SidebarTrigger({ className, onClick, ...props }: React.ComponentProps<t
       {...props}
     >
       {isOpen ? <PanelLeftCloseIcon /> : <PanelLeftIcon />}
-      <span className="sr-only">Toggle Sidebar</span>
+      <span className="sr-only">{accessibleLabel}</span>
     </Button>
   );
 }
@@ -354,8 +355,15 @@ function SidebarRail({
   onPointerDown,
   onPointerMove,
   onPointerUp,
+  resizeLabel = "Resize Sidebar",
+  resizeTitle = "Drag to resize sidebar",
+  toggleLabel = "Toggle Sidebar",
   ...props
-}: React.ComponentProps<"button">) {
+}: React.ComponentProps<"button"> & {
+  resizeLabel?: string;
+  resizeTitle?: string;
+  toggleLabel?: string;
+}) {
   const { open, toggleSidebar } = useSidebar();
   const sidebarInstance = React.use(SidebarInstanceContext);
   const railRef = React.useRef<HTMLButtonElement | null>(null);
@@ -376,8 +384,8 @@ function SidebarRail({
   } | null>(null);
   const resolvedResizable = sidebarInstance?.resizable ?? null;
   const canResize = resolvedResizable !== null && open;
-  const railLabel = canResize ? "Resize Sidebar" : "Toggle Sidebar";
-  const railTitle = canResize ? "Drag to resize sidebar" : "Toggle Sidebar";
+  const railLabel = canResize ? resizeLabel : toggleLabel;
+  const railTitle = canResize ? resizeTitle : toggleLabel;
 
   const stopResize = React.useCallback(
     (pointerId: number) => {

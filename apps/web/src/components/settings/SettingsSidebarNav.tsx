@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { useCanGoBack, useNavigate } from "@tanstack/react-router";
 
+import type { MessageKey } from "../../i18n";
+import { useI18n } from "../../i18n-react";
 import {
   SidebarContent,
   SidebarFooter,
@@ -32,20 +34,25 @@ export type SettingsSectionPath =
   | "/settings/archived";
 
 export const SETTINGS_NAV_ITEMS: ReadonlyArray<{
-  label: string;
+  labelKey: MessageKey;
   to: SettingsSectionPath;
   icon: ComponentType<{ className?: string }>;
 }> = [
-  { label: "General", to: "/settings/general", icon: Settings2Icon },
-  { label: "Keybindings", to: "/settings/keybindings", icon: KeyboardIcon },
-  { label: "Providers", to: "/settings/providers", icon: BotIcon },
-  { label: "Source Control", to: "/settings/source-control", icon: GitBranchIcon },
-  { label: "Connections", to: "/settings/connections", icon: Link2Icon },
-  { label: "Beta", to: "/settings/beta", icon: FlaskConicalIcon },
-  { label: "Archive", to: "/settings/archived", icon: ArchiveIcon },
+  { labelKey: "settings.nav.general", to: "/settings/general", icon: Settings2Icon },
+  { labelKey: "settings.nav.keybindings", to: "/settings/keybindings", icon: KeyboardIcon },
+  { labelKey: "settings.nav.providers", to: "/settings/providers", icon: BotIcon },
+  {
+    labelKey: "settings.nav.sourceControl",
+    to: "/settings/source-control",
+    icon: GitBranchIcon,
+  },
+  { labelKey: "settings.nav.connections", to: "/settings/connections", icon: Link2Icon },
+  { labelKey: "settings.nav.beta", to: "/settings/beta", icon: FlaskConicalIcon },
+  { labelKey: "settings.nav.archive", to: "/settings/archived", icon: ArchiveIcon },
 ];
 
 export function SettingsSidebarNav({ pathname }: { pathname: string }) {
+  const { t } = useI18n();
   const navigate = useNavigate();
   const canGoBack = useCanGoBack();
   const { isMobile, setOpenMobile } = useSidebar();
@@ -96,7 +103,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                           : "size-4 shrink-0 text-sidebar-muted-foreground/60"
                       }
                     />
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate">{t(item.labelKey)}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               );
@@ -115,7 +122,7 @@ export function SettingsSidebarNav({ pathname }: { pathname: string }) {
                 onClick={handleBackClick}
               >
                 <ArrowLeftIcon className="size-4" />
-                <span>Back</span>
+                <span>{t("settings.back")}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>

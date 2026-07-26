@@ -4,6 +4,7 @@ import { memo, useCallback } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 
 import { APP_STAGE_LABEL } from "../../branding";
+import { useI18n } from "../../i18n-react";
 import { cn } from "../../lib/utils";
 import { primaryServerConfigAtom } from "../../state/server";
 import { resolveSidebarStageBadgeLabel } from "../Sidebar.logic";
@@ -25,6 +26,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
 }: {
   isElectron: boolean;
 }) {
+  const { t } = useI18n();
   const stageLabel = useSidebarStageLabel();
   const backdropVariant = resolveSidebarStageBackdropVariant(stageLabel);
 
@@ -37,21 +39,31 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
     >
       {backdropVariant ? <SidebarStageBackdrop variant={backdropVariant} /> : null}
       <SidebarTrigger
+        aria-label={t("sidebar.toggle")}
         className={cn(
           "relative z-10 md:hidden",
           backdropVariant &&
             "[:hover,[data-pressed]]:bg-white/15 focus-visible:ring-white/90 focus-visible:ring-offset-blue-700 [&_svg]:stroke-white/90! [&_svg]:opacity-100! [&_svg]:hover:stroke-white!",
         )}
       />
-      <SidebarBrand onBackdrop={backdropVariant !== null} />
+      <SidebarBrand
+        goToThreadsLabel={t("navigation.goToThreads")}
+        onBackdrop={backdropVariant !== null}
+      />
     </SidebarHeader>
   );
 });
 
-function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
+function SidebarBrand({
+  goToThreadsLabel,
+  onBackdrop,
+}: {
+  goToThreadsLabel: string;
+  onBackdrop: boolean;
+}) {
   return (
     <Link
-      aria-label="Go to threads"
+      aria-label={goToThreadsLabel}
       className={cn(
         "sidebar-brand relative z-10 ml-[var(--workspace-titlebar-content-left)] h-7 w-fit min-w-0 shrink-0 items-center gap-1 overflow-hidden rounded-md outline-hidden ring-ring focus-visible:ring-2",
         onBackdrop ? "text-white" : "text-foreground",

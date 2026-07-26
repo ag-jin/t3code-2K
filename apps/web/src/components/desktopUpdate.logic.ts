@@ -1,4 +1,5 @@
 import type { DesktopUpdateActionResult, DesktopUpdateState } from "@t3tools/contracts";
+import { translateEnglish, type Translate } from "../i18n";
 import { isWindowsPlatform } from "../lib/utils";
 
 export type DesktopUpdateButtonAction = "download" | "install" | "none";
@@ -53,39 +54,56 @@ export function getArm64IntelBuildWarningDescription(state: DesktopUpdateState):
   return "This Mac has Apple Silicon, but T3 Code is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build.";
 }
 
-export function getDesktopUpdateButtonTooltip(state: DesktopUpdateState): string {
+export function getDesktopUpdateButtonTooltip(
+  state: DesktopUpdateState,
+  t: Translate = translateEnglish,
+): string {
   if (state.status === "available") {
-    return `Update ${state.availableVersion ?? "available"} ready to download`;
+    return state.availableVersion
+      ? t("settings.update.tooltip.readyVersion", { version: state.availableVersion })
+      : t("settings.update.tooltip.ready");
   }
   if (state.status === "downloading") {
-    const progress =
-      typeof state.downloadPercent === "number" ? ` (${Math.floor(state.downloadPercent)}%)` : "";
-    return `Downloading update${progress}`;
+    return typeof state.downloadPercent === "number"
+      ? t("settings.update.tooltip.downloadingPercent", {
+          percent: Math.floor(state.downloadPercent),
+        })
+      : t("settings.update.tooltip.downloading");
   }
   if (state.status === "downloaded") {
-    return `Update ${state.downloadedVersion ?? state.availableVersion ?? "ready"} downloaded. Click to restart and install.`;
+    const version = state.downloadedVersion ?? state.availableVersion;
+    return version
+      ? t("settings.update.tooltip.downloadedVersion", { version })
+      : t("settings.update.tooltip.downloaded");
   }
   if (state.status === "error") {
     if (state.errorContext === "download" && state.availableVersion) {
-      return `Download failed for ${state.availableVersion}. Click to retry.`;
+      return t("settings.update.tooltip.downloadRetry", { version: state.availableVersion });
     }
     if (state.errorContext === "install" && state.downloadedVersion) {
-      return `Install failed for ${state.downloadedVersion}. Click to retry.`;
+      return t("settings.update.tooltip.installRetry", { version: state.downloadedVersion });
     }
-    return state.message ?? "Update failed";
+    return state.message ?? t("settings.update.failed");
   }
-  return "Up to date";
+  return t("settings.update.tooltip.upToDate");
 }
 
 export function getDesktopUpdateInstallConfirmationMessage(
   state: Pick<DesktopUpdateState, "availableVersion" | "downloadedVersion">,
   platform = "",
+  t: Translate = translateEnglish,
 ): string {
   const version = state.downloadedVersion ?? state.availableVersion;
-  const windowsInstallWarning = isWindowsPlatform(platform)
-    ? "\n\nOn Windows, T3 Code may remain closed for several minutes while the update installs, and no installer window may appear. T3 Code will reopen automatically when installation finishes."
-    : "";
-  return `Install update${version ? ` ${version}` : ""} and restart T3 Code?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing.${windowsInstallWarning}`;
+  const lines = [
+    version
+      ? t("settings.update.installConfirmationWithVersion", { version })
+      : t("settings.update.installConfirmation"),
+    t("settings.update.runningTasksInterrupted"),
+  ];
+  if (isWindowsPlatform(platform)) {
+    lines.push(t("settings.update.windowsSilentInstallWarning"));
+  }
+  return lines.join("\n\n");
 }
 
 export function getDesktopUpdateActionError(result: DesktopUpdateActionResult): string | null {
