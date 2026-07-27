@@ -53,6 +53,15 @@ it.layer(NodeServices.layer)("fork release workflow", (it) => {
       assert.match(workflow, /- name: Check\n        run: vp check/);
       assert.match(workflow, /- name: Typecheck\n        run: vp run typecheck/);
       assert.match(workflow, /- name: Test\n        run: vp run test/);
+      assert.match(workflow, /publish_fork_cli:/);
+      assert.match(workflow, /needs: \[preflight, build, publish_fork_cli\]/);
+      assert.match(workflow, /needs\.publish_fork_cli\.result == 'success'/);
+      assert.match(workflow, /id-token: write/);
+      assert.match(
+        workflow,
+        /node apps\/server\/scripts\/cli\.ts publish --tag "\$dist_tag" --app-version "\$VERSION" --provenance --verbose/,
+      );
+      assert.match(workflow, /npm view "@ag-jin\/t3code@\$\{VERSION\}" version/);
 
       assert.notMatch(
         workflow,

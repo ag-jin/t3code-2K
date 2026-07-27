@@ -80,15 +80,20 @@ const provideHostRefs = (input: {
   );
 
 it("recognizes published npm artifacts as swappable entry points", () => {
-  assert.isTrue(SelfUpdate.isPublishedCliEntry("/usr/local/lib/node_modules/t3/dist/bin.mjs"));
   assert.isTrue(
-    SelfUpdate.isPublishedCliEntry("/home/theo/.npm/_npx/abc123/node_modules/t3/dist/bin.mjs"),
+    SelfUpdate.isPublishedCliEntry("/usr/local/lib/node_modules/@ag-jin/t3code/dist/bin.mjs"),
   );
   assert.isTrue(
     SelfUpdate.isPublishedCliEntry(
-      "C:\\Users\\theo\\AppData\\Roaming\\npm\\node_modules\\t3\\dist\\bin.mjs",
+      "/home/theo/.npm/_npx/abc123/node_modules/@ag-jin/t3code/dist/bin.mjs",
     ),
   );
+  assert.isTrue(
+    SelfUpdate.isPublishedCliEntry(
+      "C:\\Users\\theo\\AppData\\Roaming\\npm\\node_modules\\@ag-jin\\t3code\\dist\\bin.mjs",
+    ),
+  );
+  assert.isFalse(SelfUpdate.isPublishedCliEntry("/usr/local/lib/node_modules/t3/dist/bin.mjs"));
   // Dev checkouts and the desktop bundle run apps/server/dist directly.
   assert.isFalse(SelfUpdate.isPublishedCliEntry("/home/theo/dev/t3/apps/server/dist/bin.mjs"));
   assert.isFalse(SelfUpdate.isPublishedCliEntry(""));
@@ -125,7 +130,10 @@ it.layer(NodeServices.layer)("resolveServerSelfUpdateCapability", (it) => {
   it.effect("reports boot-service for the systemd-spawned unit process", () =>
     Effect.gen(function* () {
       const { home, path } = yield* makeHome();
-      const entryPath = path.join(home, ".t3/runtime/versions/0.0.28/node_modules/t3/dist/bin.mjs");
+      const entryPath = path.join(
+        home,
+        ".t3/runtime/versions/0.0.28/node_modules/@ag-jin/t3code/dist/bin.mjs",
+      );
       yield* writeUnitReferencing(home, entryPath);
       const method = yield* SelfUpdate.resolveServerSelfUpdateCapability({
         desktopManaged: false,
@@ -147,7 +155,10 @@ it.layer(NodeServices.layer)("resolveServerSelfUpdateCapability", (it) => {
   it.effect("does not claim a systemd process owned by another unit", () =>
     Effect.gen(function* () {
       const { home, path } = yield* makeHome();
-      const entryPath = path.join(home, ".t3/runtime/versions/0.0.28/node_modules/t3/dist/bin.mjs");
+      const entryPath = path.join(
+        home,
+        ".t3/runtime/versions/0.0.28/node_modules/@ag-jin/t3code/dist/bin.mjs",
+      );
       yield* writeUnitReferencing(home, entryPath);
       const method = yield* SelfUpdate.resolveServerSelfUpdateCapability({
         desktopManaged: false,
@@ -165,7 +176,10 @@ it.layer(NodeServices.layer)("resolveServerSelfUpdateCapability", (it) => {
   it.effect("reports respawn for a manual run of the pinned artifact", () =>
     Effect.gen(function* () {
       const { home, path } = yield* makeHome();
-      const entryPath = path.join(home, ".t3/runtime/versions/0.0.28/node_modules/t3/dist/bin.mjs");
+      const entryPath = path.join(
+        home,
+        ".t3/runtime/versions/0.0.28/node_modules/@ag-jin/t3code/dist/bin.mjs",
+      );
       yield* writeUnitReferencing(home, entryPath);
       // Same unit on disk, but no INVOCATION_ID: restarting the unit would
       // not replace this process, so it must respawn itself instead.
@@ -185,7 +199,7 @@ it.layer(NodeServices.layer)("resolveServerSelfUpdateCapability", (it) => {
         provideHostRefs({
           platform: "darwin",
           env: { HOME: home },
-          entryPath: `${home}/.npm/_npx/abc123/node_modules/t3/dist/bin.mjs`,
+          entryPath: `${home}/.npm/_npx/abc123/node_modules/@ag-jin/t3code/dist/bin.mjs`,
         }),
       );
       assert.equal(method, "respawn");
@@ -197,7 +211,10 @@ it.layer(NodeServices.layer)("resolveServerSelfUpdateCapability", (it) => {
       const { home, path } = yield* makeHome();
       // Desktop ownership wins over every process-shape heuristic: even a
       // systemd-looking pinned artifact belongs to the app that spawned it.
-      const entryPath = path.join(home, ".t3/runtime/versions/0.0.28/node_modules/t3/dist/bin.mjs");
+      const entryPath = path.join(
+        home,
+        ".t3/runtime/versions/0.0.28/node_modules/@ag-jin/t3code/dist/bin.mjs",
+      );
       yield* writeUnitReferencing(home, entryPath);
       const method = yield* SelfUpdate.resolveServerSelfUpdateCapability({
         desktopManaged: true,
@@ -264,7 +281,7 @@ it.layer(NodeServices.layer)("ServerSelfUpdate.update", (it) => {
     const baseDir = path.join(home, ".t3");
     const entryPath =
       options?.entryPath ??
-      path.join(home, ".t3/runtime/versions/0.0.28/node_modules/t3/dist/bin.mjs");
+      path.join(home, ".t3/runtime/versions/0.0.28/node_modules/@ag-jin/t3code/dist/bin.mjs");
     const env: NodeJS.ProcessEnv =
       options?.bootService === true
         ? {
@@ -352,7 +369,7 @@ it.layer(NodeServices.layer)("ServerSelfUpdate.update", (it) => {
     Effect.gen(function* () {
       const context = yield* makeContext();
       const error = yield* context.service.update({ targetVersion: "latest" }).pipe(Effect.flip);
-      assert.include(error.reason, "not an exact t3 version");
+      assert.include(error.reason, "not an exact @ag-jin/t3code version");
       assert.lengthOf(context.commands, 0);
     }),
   );
@@ -382,7 +399,7 @@ it.layer(NodeServices.layer)("ServerSelfUpdate.update", (it) => {
     Effect.gen(function* () {
       const context = yield* makeContext({ failWhen: (command) => command === "npm" });
       const error = yield* context.service.update({ targetVersion: "0.0.29" }).pipe(Effect.flip);
-      assert.equal(error.reason, "Could not install the requested t3 version.");
+      assert.equal(error.reason, "Could not install the requested @ag-jin/t3code version.");
       yield* TestClock.adjust(Duration.seconds(10));
       assert.lengthOf(context.spawns, 0);
       assert.equal(context.exitCount(), 0);
@@ -400,7 +417,14 @@ it.layer(NodeServices.layer)("ServerSelfUpdate.update", (it) => {
         },
       });
       const versionDir = context.path.join(context.baseDir, "runtime", "versions", "0.0.29");
-      const entryPath = context.path.join(versionDir, "node_modules", "t3", "dist", "bin.mjs");
+      const entryPath = context.path.join(
+        versionDir,
+        "node_modules",
+        "@ag-jin",
+        "t3code",
+        "dist",
+        "bin.mjs",
+      );
       yield* context.fs.makeDirectory(context.path.dirname(entryPath), { recursive: true });
       yield* context.fs.writeFileString(entryPath, "export {};\n");
       yield* context.fs.writeFileString(
@@ -468,12 +492,12 @@ it.layer(NodeServices.layer)("ServerSelfUpdate.update", (it) => {
 
       const pinnedEntry = context.path.join(
         context.baseDir,
-        "runtime/versions/0.0.29/node_modules/t3/dist/bin.mjs",
+        "runtime/versions/0.0.29/node_modules/@ag-jin/t3code/dist/bin.mjs",
       );
       assert.deepEqual(
         context.commands.map((entry) => [entry.command, ...entry.args].join(" ")),
         [
-          `npm install --prefix ${context.path.join(context.baseDir, "runtime/versions/0.0.29")} --no-fund --no-audit t3@0.0.29`,
+          `npm install --prefix ${context.path.join(context.baseDir, "runtime/versions/0.0.29")} --no-fund --no-audit @ag-jin/t3code@0.0.29`,
           `${NODE_PATH} ${pinnedEntry} --version`,
         ],
       );
@@ -498,7 +522,7 @@ it.layer(NodeServices.layer)("ServerSelfUpdate.update", (it) => {
 
       const pinnedEntry = context.path.join(
         context.baseDir,
-        "runtime/versions/0.0.29/node_modules/t3/dist/bin.mjs",
+        "runtime/versions/0.0.29/node_modules/@ag-jin/t3code/dist/bin.mjs",
       );
       const unit = yield* context.fs.readFileString(
         context.path.join(context.home, ".config", "systemd", "user", "t3code.service"),

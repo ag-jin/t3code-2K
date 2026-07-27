@@ -21,7 +21,7 @@ import { ensurePinnedRuntimeInstalled, pinnedRuntimePaths } from "./pinnedRuntim
 /**
  * Installs T3 Code as a per-user boot service. Linux-only for now: systemd
  * user unit + loginctl enable-linger. The service runs a stable or pinned
- * runtime — never an ephemeral `npx t3` cache whose eviction could break
+ * runtime — never an ephemeral `npx @ag-jin/t3code` cache whose eviction could break
  * startup.
  */
 
@@ -39,7 +39,7 @@ const EPHEMERAL_CACHE_SEGMENTS = [
 ];
 
 /**
- * `npx t3` (and pnpm dlx / bunx) run out of ephemeral package-manager
+ * `npx @ag-jin/t3code` (and pnpm dlx / bunx) run out of ephemeral package-manager
  * caches that can be evicted at any time — a boot service must never point
  * there. Global installs, repo checkouts, and the pinned runtime below are
  * all stable.
