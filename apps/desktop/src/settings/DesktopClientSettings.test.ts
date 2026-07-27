@@ -31,6 +31,7 @@ const clientSettings: ClientSettings = {
   sidebarThreadPreviewCount: 6,
   sidebarV2Enabled: false,
   timestampFormat: "24-hour",
+  uiLanguage: "system",
   wordWrap: true,
 };
 
