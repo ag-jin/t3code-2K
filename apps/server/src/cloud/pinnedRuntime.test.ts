@@ -15,6 +15,18 @@ import {
 } from "./pinnedRuntime.ts";
 
 it.layer(NodeServices.layer)("ensurePinnedRuntimeInstalled", (it) => {
+  it.effect("resolves the fork package as the pinned runtime entry", () =>
+    Effect.gen(function* () {
+      const path = yield* Path.Path;
+      const paths = pinnedRuntimePaths(path, "/tmp/t3", "0.0.30");
+
+      assert.equal(
+        paths.entryPath,
+        "/tmp/t3/runtime/versions/0.0.30/node_modules/@ag-jin/t3code/dist/bin.mjs",
+      );
+    }),
+  );
+
   it.effect("serializes concurrent installs of the same runtime", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

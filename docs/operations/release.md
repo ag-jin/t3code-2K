@@ -6,11 +6,12 @@
 creates one GitHub Release from an already-pushed immutable tag in
 `ag-jin/t3code-2K`.
 
-It deliberately does not publish an npm package, deploy Relay or hosted Web,
-write version commits, send notifications, or read signing credentials. Those
-concerns are owned by the later release tickets. Do not call a release produced
-by this workflow a production release until the CLI/self-update and signing
-requirements are completed and verified.
+It publishes only the fork-owned `@ag-jin/t3code` CLI package alongside the
+desktop release; it does not publish unrelated npm packages, deploy Relay or
+hosted Web, write version commits, send notifications, or read signing
+credentials. Do not call a release produced by this workflow a production
+release until the CLI/self-update and signing requirements are completed and
+verified.
 
 ## Trigger and provenance
 
@@ -68,8 +69,15 @@ that the tag already exists, and targets the resolved tag commit.
 
 ## Remaining gates
 
-- Fork-owned CLI package and server self-update identity are required before a
-  production desktop release can expose server self-update.
+- The fork publishes `@ag-jin/t3code` with the `t3code` executable. The
+  development workspace package remains private so it cannot publish upstream
+  `t3`; the release CLI writes the fork package metadata only for publishing.
+  Installing the fork does not replace an existing upstream `t3` command. Use
+  `t3code` explicitly and choose a separate `--base-dir` when its standalone
+  server state must remain isolated from an existing installation.
+  Configure npm OIDC trusted publishing for this repository before release; the
+  workflow publishes and reads back the exact tagged version before creating a
+  GitHub Release.
 - Fork-owned macOS notarization and Windows Trusted Signing are required before
   calling the corresponding installers signed.
 - Fork-owned Relay, Clerk, Cloudflare, and Web configuration must be added only

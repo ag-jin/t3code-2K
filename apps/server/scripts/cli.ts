@@ -21,6 +21,11 @@ import { fromYaml } from "@t3tools/shared/schemaYaml";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import serverPackageJson from "../package.json" with { type: "json" };
 import {
+  forkServerCliBinary,
+  forkServerPackageName,
+  forkServerRepositoryUrl,
+} from "../src/packageIdentity.ts";
+import {
   ServerCliBuildAssetMissingError,
   ServerCliCommandExitError,
   ServerCliDevelopmentIconSourceMissingError,
@@ -186,11 +191,11 @@ interface PublishCommandConfig {
   readonly dryRun: boolean;
 }
 
-const createVpPmPublishArgs = (config: PublishCommandConfig): ReadonlyArray<string> => {
+export const createVpPmPublishArgs = (config: PublishCommandConfig): ReadonlyArray<string> => {
   const args = [
     "publish",
     "--filter",
-    "t3",
+    forkServerPackageName,
     "--access",
     config.access,
     "--tag",
@@ -238,9 +243,9 @@ const publishCmd = Command.make(
           const workspaceCatalog = workspaceConfig.catalog ?? {};
           const workspaceOverrides = workspaceConfig.overrides ?? {};
           const pkg: PackageJson = {
-            name: serverPackageJson.name,
-            repository: serverPackageJson.repository,
-            bin: serverPackageJson.bin,
+            name: forkServerPackageName,
+            repository: { ...serverPackageJson.repository, url: forkServerRepositoryUrl },
+            bin: { [forkServerCliBinary]: "./dist/bin.mjs" },
             type: serverPackageJson.type,
             version,
             engines: serverPackageJson.engines,
@@ -303,13 +308,15 @@ const publishCmd = Command.make(
 // root command
 // ---------------------------------------------------------------------------
 
-const cli = Command.make("cli").pipe(
+export const cli = Command.make("cli").pipe(
   Command.withDescription("T3 server build & publish CLI."),
   Command.withSubcommands([buildCmd, publishCmd]),
 );
 
-Command.run(cli, { version: "0.0.0" }).pipe(
-  Effect.scoped,
-  Effect.provide([Logger.layer([Logger.consolePretty()]), NodeServices.layer]),
-  NodeRuntime.runMain,
-);
+if (import.meta.main) {
+  Command.run(cli, { version: "0.0.0" }).pipe(
+    Effect.scoped,
+    Effect.provide([Logger.layer([Logger.consolePretty()]), NodeServices.layer]),
+    NodeRuntime.runMain,
+  );
+}

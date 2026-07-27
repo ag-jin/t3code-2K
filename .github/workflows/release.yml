@@ -225,10 +225,60 @@ jobs:
           path: release-publish/*
           if-no-files-found: error
 
+  publish_fork_cli:
+    name: Publish fork CLI to npm
+    needs: preflight
+    if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.preflight.outputs.version }}
+      IS_PRERELEASE: ${{ needs.preflight.outputs.is_prerelease }}
+    steps:
+      - name: Checkout immutable release commit
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.preflight.outputs.commit_sha }}
+          fetch-depth: 0
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version-file: package.json
+          cache: true
+          run-install: true
+
+      - name: Align package metadata to the release version
+        run: node scripts/update-release-package-versions.ts "$VERSION"
+
+      - name: Build web package for the CLI bundle
+        run: vp run --filter @t3tools/web build
+
+      - name: Build fork CLI package
+        run: node apps/server/scripts/cli.ts build
+
+      - name: Publish and verify the exact fork CLI version
+        shell: bash
+        run: |
+          set -euo pipefail
+          dist_tag=latest
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            dist_tag=next
+          fi
+          node apps/server/scripts/cli.ts publish --tag "$dist_tag" --app-version "$VERSION" --provenance --verbose
+          published_version="$(npm view "@ag-jin/t3code@${VERSION}" version)"
+          if [[ "$published_version" != "$VERSION" ]]; then
+            echo "Published fork CLI version did not match the release tag." >&2
+            exit 1
+          fi
+
   release:
     name: Publish fork GitHub Release
-    needs: [preflight, build]
-    if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.build.result == 'success' }}
+    needs: [preflight, build, publish_fork_cli]
+    if: ${{ !failure() && !cancelled() && needs.preflight.result == 'success' && needs.build.result == 'success' && needs.publish_fork_cli.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

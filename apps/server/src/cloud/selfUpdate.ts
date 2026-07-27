@@ -33,9 +33,10 @@ import {
   renderBootServiceUnit,
 } from "./bootService.ts";
 import { ensurePinnedRuntimeInstalled, removePinnedRuntimeInstallation } from "./pinnedRuntime.ts";
+import { forkServerPackageName } from "../packageIdentity.ts";
 
 /**
- * Lets a connected client replace this server with another published `t3`
+ * Lets a connected client replace this server with another published `@ag-jin/t3code`
  * version over RPC — the only update path that works when the user is not at
  * the machine (phone against a home server, relay-managed box). The target
  * version is npm-installed into the pinned runtime and verified before
@@ -43,6 +44,7 @@ import { ensurePinnedRuntimeInstalled, removePinnedRuntimeInstallation } from ".
  */
 
 const PREFLIGHT_TIMEOUT = Duration.seconds(30);
+const PUBLISHED_SERVER_PACKAGE_NAME = forkServerPackageName;
 /** Grace between acknowledging the RPC and killing the process, so the
     response (and its relay hop) flushes before the socket drops. */
 const RESTART_DELAY = Duration.seconds(2);
@@ -75,7 +77,9 @@ function normalizeEntryPath(entryPath: string): string {
  * npm identity, and the desktop manages its own updates.
  */
 export function isPublishedCliEntry(entryPath: string): boolean {
-  return normalizeEntryPath(entryPath).includes("/node_modules/t3/dist/");
+  return normalizeEntryPath(entryPath).includes(
+    `/node_modules/${PUBLISHED_SERVER_PACKAGE_NAME}/dist/`,
+  );
 }
 
 /**
@@ -241,7 +245,9 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* (option
     const activeMethod = capability;
     const targetVersion = input.targetVersion.trim();
     if (!EXACT_VERSION_PATTERN.test(targetVersion)) {
-      return yield* failWith(`'${targetVersion}' is not an exact t3 version.`);
+      return yield* failWith(
+        `'${targetVersion}' is not an exact ${PUBLISHED_SERVER_PACKAGE_NAME} version.`,
+      );
     }
 
     const alreadyRunning = yield* Ref.getAndSet(inFlight, true);
@@ -257,7 +263,12 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* (option
         path,
         runner,
       }).pipe(
-        Effect.mapError((error) => failWith("Could not install the requested t3 version.", error)),
+        Effect.mapError((error) =>
+          failWith(
+            `Could not install the requested ${PUBLISHED_SERVER_PACKAGE_NAME} version.`,
+            error,
+          ),
+        ),
       );
 
       // A broken artifact (failed native build, incompatible node) must be
@@ -270,7 +281,10 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* (option
         })
         .pipe(
           Effect.mapError((cause) =>
-            failWith(`Could not verify the installed t3@${targetVersion}.`, cause),
+            failWith(
+              `Could not verify the installed ${PUBLISHED_SERVER_PACKAGE_NAME}@${targetVersion}.`,
+              cause,
+            ),
           ),
         );
       // Effect CLI's unstable formatVersion currently emits `${name} v${version}`.
@@ -287,13 +301,16 @@ export const make = Effect.fn("cloud.server_self_update.make")(function* (option
           path,
         }).pipe(
           Effect.mapError((error) =>
-            failWith(`Could not remove the failed t3@${targetVersion} installation.`, error),
+            failWith(
+              `Could not remove the failed ${PUBLISHED_SERVER_PACKAGE_NAME}@${targetVersion} installation.`,
+              error,
+            ),
           ),
         );
         return yield* failWith(
           preflight.code !== 0
-            ? `The installed t3@${targetVersion} failed its version check (exit code ${String(preflight.code)}).`
-            : `The installed runtime did not report the requested t3@${targetVersion} version.`,
+            ? `The installed ${PUBLISHED_SERVER_PACKAGE_NAME}@${targetVersion} failed its version check (exit code ${String(preflight.code)}).`
+            : `The installed runtime did not report the requested ${PUBLISHED_SERVER_PACKAGE_NAME}@${targetVersion} version.`,
         );
       }
 
